@@ -1,19 +1,202 @@
-# AILab_project
-Classify quick draw image
-AI LAB: PROJECT PROPOSAL 
+# Sketch Classification on QuickDraw-MNIST
 
-Menniti Delia, Napolitano Sara 
+**AI Lab Project — Menniti Delia, Napolitano Sara**
 
-Sketch Classification using Machine Learning Models on the QuickDraw-MNIST Dataset 
+Multi-class sketch classification using traditional machine learning models on the [QuickDraw-MNIST](https://huggingface.co/datasets/oriyonay/quickdraw-mnist) dataset, paired with an interactive Streamlit demo application.
 
-The objective of this project is to develop a system that recognizes hand-drawn sketches using machine learning classification models. For this purpose, we will use the QuickDraw-MNIST dataset, available at: https://huggingface.co/datasets/oriyonay/quickdraw-mnist. This dataset contains 100,000 grayscale images of size 64×64, divided into 20 classes, including objects such as airplanes, frogs, chairs, the Eiffel Tower, etc.  
+---
 
-Since the drawings are simplified and created by different users, the dataset presents a high level of variability, making the classification task both challenging and interesting. 
+## Table of Contents
 
-Given the nature of the problem, this project is framed as a multi-class classification task. Rather than focusing on only two models from the beginning, we plan to experiment with several classification algorithms covered during the course. The idea is to first establish a broad comparison across different approaches and then focus our analysis on the models that achieve the best performance, both in terms of accuracy and robustness. 
+1. [Project Overview](#project-overview)
+2. [Dataset](#dataset)
+3. [Pipeline](#pipeline)
+4. [Models & Results](#models--results)
+5. [Project Structure](#project-structure)
+6. [Setup & Installation](#setup--installation)
+7. [How to Run](#how-to-run)
+8. [Streamlit Demo App](#streamlit-demo-app)
 
-Before training the models, we will perform an initial data cleaning and preprocessing phase.  In addition, we will carry out an Exploratory Data Analysis to better understand the distribution of classes, identify potential imbalances, and explore patterns within the data. This step will help guide model selection and parameter tuning. 
+---
 
-The dataset will be split into training and test sets, and model performance will be evaluated using standard classification metrics such as accuracy, precision, recall and F1-score. We will also analyze confusion matrices to identify which classes are more difficult to distinguish and where models tend to make errors. 
+## Project Overview
 
-Finally, as a practical and interactive outcome, we aim to develop a simple demo application where a user can draw a sketch and the trained model will attempt to classify it in real time. This will provide an intuitive way to evaluate the model’s behavior on unseen, user-generated data. 
+The goal is to build a system that recognises hand-drawn sketches across 20 classes using classical ML classifiers. The project covers:
+
+- **Data cleaning & EDA** — class balance checks, image quality validation, pixel statistics, PCA visualisations
+- **Preprocessing** — pixel normalisation, `StandardScaler`, PCA dimensionality reduction (4,096 → 100 features)
+- **Model training & comparison** — KNN, Logistic Regression, LinearSVC, Decision Tree
+- **Interactive demo** — Streamlit app where users draw a sketch and all models classify it in real time, with model internals visualised
+
+---
+
+## Dataset
+
+| Property | Value |
+|---|---|
+| Source | [oriyonay/quickdraw-mnist](https://huggingface.co/datasets/oriyonay/quickdraw-mnist) |
+| Total samples | 100,000 |
+| Image size | 64 × 64 px, grayscale |
+| Pixel range | [0, 255] → normalised to [0, 1] |
+| Classes | 20 (see below) |
+| Train / Test split | 80,000 / 20,000 (stratified) |
+
+**Classes:** The Eiffel Tower, airplane, angel, bed, chair, clock, diamond, donut, fork, frog, hourglass, leaf, line, mushroom, octagon, palm tree, pants, pencil, square, squiggle
+
+---
+
+## Pipeline
+
+```
+Raw image (64×64, uint8)
+        │
+        ▼
+  Normalise to [0, 1]  →  flatten to 4,096 features
+        │
+        ▼
+  StandardScaler  (zero mean, unit variance per pixel)
+        │
+        ▼
+  PCA  (100 components — retains 81.5% of variance)
+        │
+        ▼
+  Classifier  (KNN / Logistic Regression / SVM / Decision Tree)
+```
+
+---
+
+## Models & Results
+
+All models were evaluated on the held-out 20,000-sample test set.
+
+| Model | Test Accuracy | Notes |
+|---|---|---|
+| **KNN (k=5)** | **73.43%** | Stratified 10 k training subset; Euclidean distance in PCA space |
+| **Logistic Regression** | 72.37% | `saga` solver, one-vs-rest, full training set |
+| **SVM (LinearSVC)** | 69.46% | Platt-calibrated for probability output, full training set |
+| **Decision Tree** | 66.88% | CART, `max_depth=25`, full training set |
+
+Evaluation metrics: accuracy, precision, recall, F1-score (per class and macro), confusion matrix.
+
+---
+
+## Project Structure
+
+```
+AILab_project/
+│
+├── 01_data_cleaning_preprocessing_eda.ipynb   # EDA, cleaning, preprocessing → saves preprocessed_data.npz
+├── 02_classification.ipynb                    # Model training, evaluation, confusion matrices
+├── train_models.py                            # Trains all models → streamlit_app/models/
+├── requirements.txt                           # Training dependencies
+│
+├── streamlit_app/
+│   ├── app.py                                 # Entry point (streamlit run streamlit_app/app.py)
+│   ├── requirements.txt                       # App dependencies
+│   │
+│   ├── pages/
+│   │   ├── 1_Draw_and_Predict.py              # Canvas drawing + real-time multi-model inference
+│   │   ├── 2_Model_Explorer.py                # Confusion matrices, class weights, feature importances
+│   │   └── 3_Dataset_Explorer.py             # EDA visualisations, PCA scatter, sample images
+│   │
+│   ├── src/
+│   │   ├── model_loader.py                    # Cached loaders for all model artefacts
+│   │   ├── preprocessing.py                   # Canvas → 64×64 → scaler → PCA feature vector
+│   │   └── visualization.py                   # Matplotlib/Seaborn plot helpers
+│   │
+│   └── models/                                # Generated by train_models.py — not in git
+│
+└── .gitignore
+```
+
+> `preprocessed_data.npz` (241 MB) and `streamlit_app/models/` are excluded from git.
+> Both are regenerated by running the notebooks and `train_models.py` as described below.
+
+---
+
+## Setup & Installation
+
+**Requirements:** Python 3.10 or 3.11+
+
+```bash
+# 1. Clone the repository
+git clone <repo-url>
+cd AILab_project
+
+# 2. Create and activate a virtual environment
+python3 -m venv venv
+source venv/bin/activate
+
+# 3. Install all dependencies
+pip install -r requirements.txt
+pip install -r streamlit_app/requirements.txt
+```
+
+---
+
+## How to Run
+
+### Step 1 — Generate the preprocessed dataset
+
+Open and run **`01_data_cleaning_preprocessing_eda.ipynb`** from top to bottom.
+
+This downloads the dataset via HuggingFace `datasets` and saves `preprocessed_data.npz` (~241 MB) to the project root.
+
+### Step 2 — Train and save all models
+
+```bash
+source venv/bin/activate
+python3 train_models.py
+```
+
+Trains all four classifiers (runtime ~2–3 min) and saves every artefact to `streamlit_app/models/`.
+Expected output:
+```
+KNN (k=5)                 73.43%
+Logistic Regression       72.37%
+SVM (LinearSVC)           69.46%
+Decision Tree             66.88%
+```
+
+### Step 3 — Launch the Streamlit demo
+
+```bash
+source venv/bin/activate
+streamlit run streamlit_app/app.py
+```
+
+Opens at **http://localhost:8501**.
+
+---
+
+## Streamlit Demo App
+
+The app has three pages navigated via the sidebar:
+
+### 🎨 Draw & Predict
+Draw a sketch on the black canvas with a white brush — matching the QuickDraw dataset format.  
+Click **Classify Sketch** to run all four models simultaneously.
+
+- Per-model confidence bar charts (top-k classes)
+- Always-visible 64×64 model input preview — verify exactly what was fed to the models
+- PCA activation chart and position in training-data PCA space (2-D scatter with your sketch highlighted)
+- KNN nearest-neighbour gallery — the 5 most similar training sketches
+- Model agreement summary with majority vote
+
+### 🔬 Model Explorer
+Deep-dive into model internals — no retraining:
+
+- Test accuracy comparison
+- Confusion matrices per model (tabbed, toggle normalisation, per-class recall table)
+- Logistic Regression **class weight images** — weight vectors projected back to pixel space, showing which visual patterns activate each class
+- PCA principal components gallery (eigensketches, configurable count)
+- Decision Tree feature importances (which PCA components the tree relies on)
+
+### 📊 Dataset Explorer
+Exploratory analysis of the training data:
+
+- Class distribution bar chart
+- Sample image grid (configurable samples per class)
+- PCA 2-D scatter with per-class colour coding, filterable by class
+- Per-class mean sketch (pixel-wise average — visual prototype of each class)
+- Pixel intensity mean ± std per class
