@@ -8,6 +8,11 @@ env/
 preprocessed_data.npz
 streamlit_app/models/
 
+# ── Generated plot outputs ────────────────────────────────────────────────────
+*.png
+*.jpg
+*.jpeg
+
 # ── Python cache ──────────────────────────────────────────────────────────────
 __pycache__/
 *.py[cod]
