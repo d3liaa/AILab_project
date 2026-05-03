@@ -48,9 +48,12 @@ def canvas_to_feature_vector(
     # ── 4. Normalise to [0, 1]  (same as training preprocessing) ─────────────
     img_norm = img_64 / 255.0                        # float32 [0, 1]
 
-    # ── 5. Flatten and apply scaler + PCA ────────────────────────────────────
-    x_flat   = img_norm.flatten().reshape(1, -1)     # (1, 4096)
-    x_scaled = scaler.transform(x_flat)              # (1, 4096)
+    # ── 5. HOG features → scaler → PCA (matches training pipeline) ──────────
+    from skimage.feature import hog as _hog
+    hog_feat = _hog(img_norm, orientations=9, pixels_per_cell=(8, 8),
+                    cells_per_block=(2, 2), visualize=False)
+    x_hog    = hog_feat.reshape(1, -1)               # (1, 1764)
+    x_scaled = scaler.transform(x_hog)               # (1, 1764)
     x_pca    = pca.transform(x_scaled)               # (1, 100)
 
     return x_pca, img_norm

@@ -26,7 +26,7 @@ from src.visualization import plot_pca_scatter, plot_class_samples
 
 st.set_page_config(
     page_title="Dataset Explorer — QuickDraw Classifier",
-    page_icon="📊",
+    page_icon=None,
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -44,14 +44,14 @@ X_knn_pca, X_knn_raw, y_knn = load_knn_arrays()
 X_2d, y_2d                  = load_scatter_data()
 
 # ── Sidebar ──────────────────────────────────────────────────────────────────
-st.sidebar.header("📊 Dataset Explorer")
+st.sidebar.header("Dataset Explorer")
 st.sidebar.info(
-    "All visualisations use a **10 k stratified subset** of the training data "
+    "All visualisations use a **10k stratified subset** of the training data "
     "to keep rendering fast."
 )
 
 # ── Header ────────────────────────────────────────────────────────────────────
-st.title("📊 Dataset Explorer")
+st.title("Dataset Explorer")
 st.markdown(
     """
     Exploratory analysis of the

@@ -28,8 +28,8 @@ from src.visualization import (
 )
 
 st.set_page_config(
-    page_title="Draw & Predict — QuickDraw Classifier",
-    page_icon="🎨",
+    page_title="Draw and Predict — QuickDraw Classifier",
+    page_icon=None,
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -57,13 +57,15 @@ for key, default in [
         st.session_state[key] = default
 
 # ── Sidebar controls ──────────────────────────────────────────────────────────
-st.sidebar.header("🎛️ Controls")
+st.sidebar.header("Controls")
 
 MODEL_KEYS = {
     "KNN (k=5)":           "knn",
     "Logistic Regression": "lr",
     "SVM (LinearSVC)":     "svm",
     "Decision Tree":       "dt",
+    "Random Forest":       "rf",
+    "XGBoost":             "xgb",
 }
 selected_models = st.sidebar.multiselect(
     "Models to run",
@@ -78,21 +80,21 @@ top_k = st.sidebar.slider("Confidence bars to show", 5, 20, 8, key="top_k")
 st.sidebar.divider()
 st.sidebar.info(
     "**Drawing tips:**\n"
-    "- Use **bold, single-stroke** lines\n"
-    "- Keep it simple — the dataset is Quick Draw style\n"
+    "- Use bold, single-stroke lines\n"
+    "- Keep it simple — Quick Draw style\n"
     "- Centre your sketch on the canvas\n"
     "- White strokes on black matches the training data"
 )
 
 # ── Header ────────────────────────────────────────────────────────────────────
-st.title("🎨 Draw & Predict")
+st.title("Draw and Predict")
 st.markdown(
     "Draw a sketch on the canvas below, then click **Classify Sketch** "
     "to run all selected models simultaneously."
 )
 
 # ── Horizontal class list ─────────────────────────────────────────────────────
-with st.expander("📋 Drawable classes (20 total) — click to expand", expanded=False):
+with st.expander("Drawable classes (20 total) — click to expand", expanded=False):
     cls_cols = st.columns(10)
     for i, name in enumerate(CLASS_NAMES):
         cls_cols[i % 10].caption(f"**{i}** {name}")
@@ -123,10 +125,10 @@ canvas_result = st_canvas(
 btn_col1, btn_col2, btn_col3 = st.columns([2, 2, 6])
 
 with btn_col1:
-    classify_clicked = st.button("🔍 Classify Sketch", type="primary",
+    classify_clicked = st.button("Classify Sketch", type="primary",
                                  use_container_width=True)
 with btn_col2:
-    if st.button("🗑️ Clear Results", use_container_width=True):
+    if st.button("Clear Results", use_container_width=True):
         st.session_state["predictions"] = None
         st.session_state["img_64"]      = None
         st.session_state["x_pca"]       = None
@@ -142,14 +144,16 @@ if classify_clicked:
     elif not selected_models:
         st.warning("Select at least one model in the sidebar.")
     else:
-        with st.spinner("Preprocessing and running inference …"):
+        with st.spinner("Preprocessing and running inference ..."):
             # Load only the selected models (still cached by model_loader)
-            from src.model_loader import load_lr, load_svm, load_dt
+            from src.model_loader import load_lr, load_svm, load_dt, load_rf, load_xgb
             loader_map = {
                 "KNN (k=5)":           load_knn(),
                 "Logistic Regression": load_lr(),
                 "SVM (LinearSVC)":     load_svm(),
                 "Decision Tree":       load_dt(),
+                "Random Forest":       load_rf(),
+                "XGBoost":             load_xgb(),
             }
             active_models = {k: loader_map[k] for k in selected_models}
 
@@ -160,8 +164,11 @@ if classify_clicked:
 
             # Project input into 2-D PCA space for scatter overlay
             from src.model_loader import load_pca2d
+            from skimage.feature import hog as _hog
             pca2d = load_pca2d()
-            scaler_scaled = scaler.transform(img_64.flatten().reshape(1, -1))
+            hog_feat_2d   = _hog(img_64, orientations=9, pixels_per_cell=(8, 8),
+                                  cells_per_block=(2, 2), visualize=False)
+            scaler_scaled = scaler.transform(hog_feat_2d.reshape(1, -1))
             pca2d_point   = pca2d.transform(scaler_scaled)
 
             # Persist in session state
@@ -177,7 +184,7 @@ if st.session_state["predictions"] is not None:
     x_pca       = st.session_state["x_pca"]
 
     st.divider()
-    st.header("📊 Classification Results")
+    st.header("Classification Results")
 
     # ── Always-visible: what the model received ───────────────────────────────
     pre_col1, pre_col2, pre_col3 = st.columns([1, 2, 3])
@@ -228,7 +235,7 @@ if st.session_state["predictions"] is not None:
             st.subheader(model_name)
             st.markdown(
                 f"<div style='font-size:1.4em; font-weight:bold; color:#4c78a8;'>"
-                f"✏️ {top_class}</div>"
+                f"{top_class}</div>"
                 f"<div style='color:gray; font-size:0.9em;'>confidence "
                 f"{top_conf*100:.1f}%</div>",
                 unsafe_allow_html=True,
@@ -242,40 +249,39 @@ if st.session_state["predictions"] is not None:
             st.pyplot(fig_bar)
             plt.close(fig_bar)
 
-    # ── KNN-specific: nearest neighbours ─────────────────────────────────────
+    # ── KNN-specific: nearest neighbours (behind expander) ───────────────────
     if "KNN (k=5)" in predictions:
         st.divider()
-        st.subheader("🔗 KNN — Nearest Neighbours from Training Set")
+        with st.expander("KNN — Show nearest neighbours from training set", expanded=False):
+            with st.spinner("Finding nearest neighbours ..."):
+                X_knn_pca, X_knn_raw, y_knn = load_knn_arrays()
+                knn_model = load_knn()
+                distances, indices = knn_model.kneighbors(x_pca, n_neighbors=5)
+                neighbour_imgs  = X_knn_raw[indices[0]]
+                neighbour_lbls  = y_knn[indices[0]]
+                neighbour_dists = distances[0]
 
-        with st.spinner("Finding nearest neighbours …"):
-            X_knn_pca, X_knn_raw, y_knn = load_knn_arrays()
-            knn_model = load_knn()
-            distances, indices = knn_model.kneighbors(x_pca, n_neighbors=5)
-            neighbour_imgs  = X_knn_raw[indices[0]]
-            neighbour_lbls  = y_knn[indices[0]]
-            neighbour_dists = distances[0]
+            fig_knn = plot_knn_neighbours(
+                neighbour_imgs, neighbour_lbls, CLASS_NAMES, neighbour_dists
+            )
+            st.pyplot(fig_knn)
+            plt.close(fig_knn)
 
-        fig_knn = plot_knn_neighbours(
-            neighbour_imgs, neighbour_lbls, CLASS_NAMES, neighbour_dists
-        )
-        st.pyplot(fig_knn)
-        plt.close(fig_knn)
-
-        st.caption(
-            "These are the 5 most similar training sketches in PCA space. "
-            "The majority vote of their labels gives the KNN prediction."
-        )
+            st.caption(
+                "The 5 most similar training sketches in PCA space. "
+                "Their majority label gives the KNN prediction."
+            )
 
     # ── Agreement summary ─────────────────────────────────────────────────────
     if len(predictions) > 1:
         st.divider()
-        st.subheader("🤝 Model Agreement")
+        st.subheader("Model Agreement")
 
         votes = [CLASS_NAMES[r["label"]] for r in predictions.values()]
         unique_votes = set(votes)
 
         if len(unique_votes) == 1:
-            st.success(f"All models agree: **{votes[0]}**", icon="✅")
+            st.success(f"All models agree: **{votes[0]}**")
         else:
             from collections import Counter
             vote_counts = Counter(votes)
@@ -283,5 +289,4 @@ if st.session_state["predictions"] is not None:
             st.warning(
                 f"Models disagree. Majority vote: **{majority}**. "
                 f"Individual votes: {dict(zip(predictions.keys(), votes))}",
-                icon="⚠️",
             )

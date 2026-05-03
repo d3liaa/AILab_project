@@ -91,7 +91,7 @@ AILab_project/
 ├── requirements.txt                           # Training dependencies
 │
 ├── streamlit_app/
-│   ├── app.py                                 # Entry point (streamlit run streamlit_app/app.py)
+│   ├── Home.py                                # Entry point (streamlit run streamlit_app/Home.py)
 │   ├── requirements.txt                       # App dependencies
 │   │
 │   ├── pages/
@@ -162,7 +162,7 @@ Decision Tree             66.88%
 
 ```bash
 source venv/bin/activate
-streamlit run streamlit_app/app.py
+streamlit run streamlit_app/Home.py
 ```
 
 Opens at **http://localhost:8501**.

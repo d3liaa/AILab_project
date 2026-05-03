@@ -22,7 +22,7 @@ def _path(filename: str) -> str:
 
 def models_exist() -> bool:
     required = ["scaler.pkl", "pca.pkl", "knn.pkl", "lr.pkl",
-                "svm.pkl", "dt.pkl", "metadata.pkl"]
+                "svm.pkl", "dt.pkl", "rf.pkl", "xgb.pkl", "metadata.pkl"]
     return all(os.path.exists(_path(f)) for f in required)
 
 
@@ -56,9 +56,19 @@ def load_svm():
     return joblib.load(_path("svm.pkl"))
 
 
-@st.cache_resource(show_spinner="Loading Decision Tree …")
+@st.cache_resource(show_spinner="Loading Decision Tree ...")
 def load_dt():
     return joblib.load(_path("dt.pkl"))
+
+
+@st.cache_resource(show_spinner="Loading Random Forest ...")
+def load_rf():
+    return joblib.load(_path("rf.pkl"))
+
+
+@st.cache_resource(show_spinner="Loading XGBoost ...")
+def load_xgb():
+    return joblib.load(_path("xgb.pkl"))
 
 
 @st.cache_resource(show_spinner="Loading metadata …")
@@ -102,4 +112,6 @@ def load_all_models():
         "Logistic Regression": load_lr(),
         "SVM (LinearSVC)":     load_svm(),
         "Decision Tree":       load_dt(),
+        "Random Forest":       load_rf(),
+        "XGBoost":             load_xgb(),
     }

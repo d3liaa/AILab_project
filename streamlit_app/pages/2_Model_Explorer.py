@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 
 from src.model_loader import (
     models_exist, load_metadata, load_accuracies, load_conf_matrices,
-    load_pca, load_lr, load_dt,
+    load_pca, load_lr, load_dt, load_rf, load_xgb,
 )
 from src.visualization import (
     plot_accuracy_comparison,
@@ -32,7 +32,7 @@ from src.visualization import (
 
 st.set_page_config(
     page_title="Model Explorer — QuickDraw Classifier",
-    page_icon="🔬",
+    page_icon=None,
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -50,16 +50,16 @@ CLASS_NAMES = meta["class_names"]
 cumvar      = meta["pca_cumulative_variance"]
 
 # ── Sidebar ──────────────────────────────────────────────────────────────────
-st.sidebar.header("🔬 Model Explorer")
+st.sidebar.header("Model Explorer")
 st.sidebar.info(
     "This page visualises the internals of each trained model — "
     "no retraining happens here."
 )
 
-# ── Page header ──────────────────────────────────────────────────────────────
-st.title("🔬 Model Explorer")
+# ── Page header ────────────────────────────────────────────────────────────
+st.title("Model Explorer")
 st.markdown(
-    "Detailed analysis of all four classifiers trained on the "
+    "Detailed analysis of all classifiers trained on the "
     "QuickDraw-MNIST dataset."
 )
 
@@ -124,10 +124,11 @@ with col_scree:
     plt.close(fig_scree)
 
 with col_info:
+    n_hog = meta.get("n_hog_features", 4096)
     st.metric("Components used",   meta["n_pca_components"])
     st.metric("Variance retained", f"{cumvar[-1]*100:.1f}%")
-    st.metric("Original features", "4,096  (64 × 64)")
-    st.metric("Compression ratio", f"{4096 / meta['n_pca_components']:.0f} ×")
+    st.metric("HOG features in",   f"{n_hog:,}")
+    st.metric("Compression ratio", f"{n_hog / meta['n_pca_components']:.0f} x")
 
 n_components_slider = st.slider(
     "Principal components to display",
@@ -135,9 +136,9 @@ n_components_slider = st.slider(
     key="pca_n_comps",
 )
 st.caption(
-    "Each subplot below is a principal component reshaped to 64×64. "
-    "These are the 'directions of maximum variance' in the sketch data — "
-    "effectively the most discriminative visual patterns."
+    "Each subplot shows a principal component. "
+    "With HOG features, the maps represent the spatial regions of highest variance "
+    "in the HOG descriptor space (7x7 grid over the 64x64 image)."
 )
 fig_comps = plot_pca_components(pca, n_components=n_components_slider)
 st.pyplot(fig_comps)
@@ -146,14 +147,14 @@ plt.close(fig_comps)
 # ═══════════════════════════════════════════════════════════════════════════════
 # SECTION 4 · Logistic Regression — class weight images
 # ═══════════════════════════════════════════════════════════════════════════════
-st.header("4 · Logistic Regression — Class Activation Maps")
+st.header("4 · Logistic Regression — Spatial Activation Maps")
 st.markdown(
     """
-    Each image below is the **weight vector of a class projected back to pixel space**
-    via the inverse PCA transform ( $W_{\\text{pixel}} = W_{\\text{PCA}} \\cdot V^T$ ).
+    Each image below shows which spatial regions of the sketch the model
+    focuses on for each class, projected from PCA space back to HOG feature space
+    ( $W_{\\text{HOG}} = W_{\\text{PCA}} \\cdot V^T$ ).
 
-    - **Red pixels** are features the model associates *strongly* with that class.
-    - **Blue pixels** are features that *suppress* that class (evidence against it).
+    Brighter regions indicate HOG features that strongly activate that class.
     """
 )
 lr  = load_lr()
@@ -162,7 +163,7 @@ st.pyplot(fig_lr)
 plt.close(fig_lr)
 
 # LR coefficient heatmap (PCA space)
-with st.expander("🔍 Raw coefficient heatmap (PCA space)"):
+with st.expander("Raw coefficient heatmap (PCA space)"):
     fig_coef, ax_coef = plt.subplots(figsize=(12, 5))
     import matplotlib.pyplot as mpl
     im = ax_coef.imshow(lr.coef_, cmap="RdBu_r", aspect="auto")
@@ -199,8 +200,7 @@ importances   = dt.feature_importances_
 nonzero_feats = (importances > 0).sum()
 st.info(
     f"The Decision Tree uses only **{nonzero_feats} / {len(importances)}** "
-    f"PCA components (the rest have zero importance).",
-    icon="ℹ️",
+    f"PCA components (the rest have zero importance)."
 )
 
 # Depth distribution
@@ -230,7 +230,40 @@ knn_cols[2].metric("Training subset size", "10,000")
 
 st.info(
     "KNN is a **lazy learner** — it stores the entire training set and searches "
-    "it at inference time.  We use a stratified 10 k subset (500 samples/class) "
-    "to keep inference latency acceptable (O(N·d) per query in PCA space).",
-    icon="ℹ️",
+    "it at inference time.  We use a stratified 10k subset (500 samples/class) "
+    "to keep inference latency acceptable (O(N·d) per query in PCA space)."
 )
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SECTION 7 · Random Forest
+# ═══════════════════════════════════════════════════════════════════════════════
+st.header("7 · Random Forest — Feature Importances")
+
+rf = load_rf()
+
+rf_stat_cols = st.columns(3)
+rf_stat_cols[0].metric("Estimators", rf.n_estimators)
+rf_stat_cols[1].metric("Max features", "sqrt")
+rf_stat_cols[2].metric("OOB score", "not computed")
+
+top_k_rf = st.slider("Top PCA features to show", 5, 50, 20, key="rf_topk")
+fig_rf_imp = plot_dt_importances(rf, top_k=top_k_rf)
+st.pyplot(fig_rf_imp)
+plt.close(fig_rf_imp)
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SECTION 8 · XGBoost
+# ═══════════════════════════════════════════════════════════════════════════════
+st.header("8 · XGBoost — Feature Importances")
+
+xgb_model = load_xgb()
+
+xgb_stat_cols = st.columns(3)
+xgb_stat_cols[0].metric("Estimators", xgb_model.n_estimators)
+xgb_stat_cols[1].metric("Max depth", xgb_model.max_depth)
+xgb_stat_cols[2].metric("Learning rate", xgb_model.learning_rate)
+
+top_k_xgb = st.slider("Top PCA features to show", 5, 50, 20, key="xgb_topk")
+fig_xgb_imp = plot_dt_importances(xgb_model, top_k=top_k_xgb)
+st.pyplot(fig_xgb_imp)
+plt.close(fig_xgb_imp)

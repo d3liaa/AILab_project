@@ -96,19 +96,35 @@ def plot_pca_components(
     n_components: int = 16,
     img_shape: tuple = (64, 64),
 ) -> plt.Figure:
-    """Visualise the first N principal components as 64×64 images."""
+    """Visualise the first N principal components.
+    Raw-pixel features: shown as 64x64 images.
+    HOG features (1764-dim): shown as 7x7 spatial importance maps.
+    """
+    n_features = pca.components_.shape[1]
     n_cols = 8
     n_rows = (n_components + n_cols - 1) // n_cols
     fig, axes = plt.subplots(n_rows, n_cols, figsize=(n_cols * 1.5, n_rows * 1.6))
     axes = axes.flatten()
-    for i in range(n_components):
-        component = pca.components_[i].reshape(img_shape)
-        axes[i].imshow(component, cmap="RdBu_r", aspect="auto")
-        axes[i].set_title(f"PC {i+1}", fontsize=7)
-        axes[i].axis("off")
+
+    if n_features == img_shape[0] * img_shape[1]:
+        # Raw-pixel mode
+        for i in range(n_components):
+            component = pca.components_[i].reshape(img_shape)
+            axes[i].imshow(component, cmap="RdBu_r", aspect="auto")
+            axes[i].set_title(f"PC {i+1}", fontsize=7)
+            axes[i].axis("off")
+        fig.suptitle("PCA Principal Components (Eigensketches)", fontsize=12)
+    else:
+        # HOG mode: 1764 = 7 x 7 x 36 — show as spatial importance map
+        for i in range(n_components):
+            spatial = np.abs(pca.components_[i]).reshape(7, 7, 36).sum(axis=-1)
+            axes[i].imshow(spatial, cmap="hot", aspect="auto")
+            axes[i].set_title(f"PC {i+1}", fontsize=7)
+            axes[i].axis("off")
+        fig.suptitle("PCA Components — Spatial HOG Importance (7x7 map)", fontsize=12)
+
     for j in range(n_components, len(axes)):
         axes[j].axis("off")
-    fig.suptitle("PCA Principal Components (Eigensketches)", fontsize=12)
     plt.tight_layout()
     return fig
 
@@ -122,28 +138,42 @@ def plot_lr_class_weights(
     img_shape: tuple = (64, 64),
 ) -> plt.Figure:
     """
-    Project LR weight vectors from PCA space back to pixel space.
-    Each subplot shows 'what the model looks for' per class.
+    Project LR weight vectors from PCA space back to feature space.
+    Raw-pixel features: shows pixel-space activation maps.
+    HOG features: shows 7x7 spatial importance maps.
     """
-    # coef_ shape: (n_classes, n_pca_components)
-    # pca.components_ shape: (n_pca_components, n_pixels)
-    weight_images = lr.coef_ @ pca.components_   # (n_classes, n_pixels)
+    weight_images = lr.coef_ @ pca.components_   # (n_classes, n_features)
+    n_features = weight_images.shape[1]
 
     n_classes = len(class_names)
     n_cols = 5
     n_rows = (n_classes + n_cols - 1) // n_cols
     fig, axes = plt.subplots(n_rows, n_cols, figsize=(n_cols * 2.2, n_rows * 2.4))
     axes = axes.flatten()
-    for i, name in enumerate(class_names):
-        img = weight_images[i].reshape(img_shape)
-        vmax = np.abs(img).max()
-        axes[i].imshow(img, cmap="RdBu_r", vmin=-vmax, vmax=vmax, aspect="auto")
-        axes[i].set_title(name, fontsize=8)
-        axes[i].axis("off")
+
+    if n_features == img_shape[0] * img_shape[1]:
+        # Raw-pixel mode
+        for i, name in enumerate(class_names):
+            img = weight_images[i].reshape(img_shape)
+            vmax = np.abs(img).max()
+            axes[i].imshow(img, cmap="RdBu_r", vmin=-vmax, vmax=vmax, aspect="auto")
+            axes[i].set_title(name, fontsize=8)
+            axes[i].axis("off")
+        fig.suptitle("Logistic Regression — Class Weight Images\n"
+                     "(Blue = suppresses class, Red = activates class)", fontsize=11)
+    else:
+        # HOG mode: 1764 = 7x7x36 — show spatial importance map per class
+        for i, name in enumerate(class_names):
+            spatial = np.abs(weight_images[i]).reshape(7, 7, 36).sum(axis=-1)
+            axes[i].imshow(spatial, cmap="hot", aspect="auto")
+            axes[i].set_title(name, fontsize=8)
+            axes[i].axis("off")
+        fig.suptitle("Logistic Regression — Spatial Activation Maps\n"
+                     "(Bright regions = HOG features most influential for each class)",
+                     fontsize=11)
+
     for j in range(n_classes, len(axes)):
         axes[j].axis("off")
-    fig.suptitle("Logistic Regression — Class Weight Images\n"
-                 "(Blue = suppresses class, Red = activates class)", fontsize=11)
     plt.tight_layout()
     return fig
 
