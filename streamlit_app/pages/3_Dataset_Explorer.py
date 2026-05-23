@@ -35,7 +35,7 @@ if not models_exist():
     st.error("Models not found. Run `python3 train_models.py` first.")
     st.stop()
 
-# ── Load data (cached) ────────────────────────────────────────────────────────
+# Load data (cached)
 meta        = load_metadata()
 CLASS_NAMES = meta["class_names"]
 
@@ -43,14 +43,14 @@ CLASS_NAMES = meta["class_names"]
 X_knn_pca, X_knn_raw, y_knn = load_knn_arrays()
 X_2d, y_2d                  = load_scatter_data()
 
-# ── Sidebar ──────────────────────────────────────────────────────────────────
+# Sidebar
 st.sidebar.header("Dataset Explorer")
 st.sidebar.info(
     "All visualisations use a **10k stratified subset** of the training data "
     "to keep rendering fast."
 )
 
-# ── Header ────────────────────────────────────────────────────────────────────
+# Header
 st.title("Dataset Explorer")
 st.markdown(
     """
@@ -60,9 +60,10 @@ st.markdown(
     """
 )
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
 # SECTION 1 · Dataset overview
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("1 · Dataset Overview")
 
 ov_cols = st.columns(4)
@@ -80,9 +81,10 @@ st.markdown(
     """
 )
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
 # SECTION 2 · Class distribution
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("2 · Class Distribution")
 st.caption("Counts from the 10 k KNN training subset (stratified, 500 per class).")
 
@@ -111,9 +113,10 @@ with st.expander("Distribution table"):
         hide_index=True,
     )
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
 # SECTION 3 · Sample images
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("3 · Sample Images per Class")
 
 n_per_class = st.slider("Samples per class to display", 3, 8, 5, key="n_samples")
@@ -123,9 +126,10 @@ fig_samples = plot_class_samples(X_knn_raw, y_knn, CLASS_NAMES,
 st.pyplot(fig_samples)
 plt.close(fig_samples)
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
 # SECTION 4 · PCA 2-D scatter
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("4 · PCA 2-D Scatter — Training Data Distribution")
 st.markdown(
     "Each point is a training sketch projected onto the first two principal "
@@ -154,9 +158,10 @@ fig_scatter = plot_pca_scatter(X_plot, y_plot, CLASS_NAMES)
 st.pyplot(fig_scatter)
 plt.close(fig_scatter)
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
 # SECTION 5 · Pixel statistics per class
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("5 · Pixel Intensity Statistics per Class")
 st.caption(
     "Mean pixel intensity per class (10 k subset). Higher values mean "
@@ -179,7 +184,7 @@ plt.tight_layout()
 st.pyplot(fig_stats)
 plt.close(fig_stats)
 
-# ── Mean class images ─────────────────────────────────────────────────────────
+# Mean class images
 st.subheader("Average Sketch per Class")
 st.caption(
     "Pixel-wise average over all training images in each class — "

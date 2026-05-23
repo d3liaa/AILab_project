@@ -17,7 +17,7 @@ import seaborn as sns
 matplotlib.rcParams["figure.dpi"] = 100
 
 
-# ── Prediction confidence bar ─────────────────────────────────────────────────
+# Prediction confidence bar
 
 def plot_confidence_bars(
     proba: np.ndarray,
@@ -44,7 +44,7 @@ def plot_confidence_bars(
     return fig
 
 
-# ── Confusion matrix ──────────────────────────────────────────────────────────
+# Confusion matrix
 
 def plot_confusion_matrix(
     cm_data,
@@ -71,7 +71,7 @@ def plot_confusion_matrix(
     return fig
 
 
-# ── PCA scree plot ────────────────────────────────────────────────────────────
+# PCA scree plot
 
 def plot_pca_scree(cumvar: list[float]) -> plt.Figure:
     """Cumulative explained variance vs number of PCA components."""
@@ -89,7 +89,7 @@ def plot_pca_scree(cumvar: list[float]) -> plt.Figure:
     return fig
 
 
-# ── PCA components (eigensketches) ────────────────────────────────────────────
+# PCA components (eigensketches)
 
 def plot_pca_components(
     pca,
@@ -129,7 +129,7 @@ def plot_pca_components(
     return fig
 
 
-# ── LR class-weight images (class activation maps) ───────────────────────────
+# LR class-weight images (class activation maps)
 
 def plot_lr_class_weights(
     lr,
@@ -178,7 +178,7 @@ def plot_lr_class_weights(
     return fig
 
 
-# ── Decision-tree feature importances ─────────────────────────────────────────
+# Decision-tree feature importances
 
 def plot_dt_importances(dt, top_k: int = 20) -> plt.Figure:
     """Bar chart of the top-k most-used PCA components by the DT."""
@@ -196,7 +196,7 @@ def plot_dt_importances(dt, top_k: int = 20) -> plt.Figure:
     return fig
 
 
-# ── PCA 2-D scatter ───────────────────────────────────────────────────────────
+# PCA 2-D scatter
 
 def plot_pca_scatter(
     X_2d: np.ndarray,
@@ -224,7 +224,7 @@ def plot_pca_scatter(
     return fig
 
 
-# ── KNN nearest-neighbour grid ────────────────────────────────────────────────
+# KNN nearest-neighbour grid
 
 def plot_knn_neighbours(
     neighbour_images: np.ndarray,
@@ -247,7 +247,7 @@ def plot_knn_neighbours(
     return fig
 
 
-# ── Sample grid ──────────────────────────────────────────────────────────────
+# Sample grid
 
 def plot_class_samples(
     X_raw: np.ndarray,
@@ -273,7 +273,7 @@ def plot_class_samples(
     return fig
 
 
-# ── Model accuracy comparison bar ─────────────────────────────────────────────
+# Model accuracy comparison bar
 
 def plot_accuracy_comparison(accuracies: dict) -> plt.Figure:
     """Simple bar chart comparing model test accuracies."""

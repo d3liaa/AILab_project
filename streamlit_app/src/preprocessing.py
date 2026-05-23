@@ -33,22 +33,22 @@ def canvas_to_feature_vector(
     x_pca  : np.ndarray of shape (1, 100)  — model input
     img_64 : np.ndarray of shape (64, 64)  — resized grayscale image [0,1]
     """
-    # ── 1. RGBA → grayscale ──────────────────────────────────────────────────
+    # 1. RGBA → grayscale
     rgba = image_data.astype(np.uint8)
     pil  = Image.fromarray(rgba, mode="RGBA").convert("L")
 
-    # ── 2. Resize to 64 × 64 ─────────────────────────────────────────────────
+    # 2. Resize to 64 × 64
     pil_64 = pil.resize((64, 64), resample=Image.LANCZOS)
     img_64 = np.array(pil_64, dtype=np.float32)     # uint8 [0, 255]
 
-    # ── 3. Optionally invert (match dataset background convention) ────────────
+    # 3. Optionally invert (match dataset background convention) 
     if invert:
         img_64 = 255.0 - img_64
 
-    # ── 4. Normalise to [0, 1]  (same as training preprocessing) ─────────────
+    # 4. Normalise to [0, 1]  (same as training preprocessing)
     img_norm = img_64 / 255.0                        # float32 [0, 1]
 
-    # ── 5. HOG features → scaler → PCA (matches training pipeline) ──────────
+    # 5. HOG features → scaler → PCA (matches training pipeline)
     from skimage.feature import hog as _hog
     hog_feat = _hog(img_norm, orientations=9, pixels_per_cell=(8, 8),
                     cells_per_block=(2, 2), visualize=False)

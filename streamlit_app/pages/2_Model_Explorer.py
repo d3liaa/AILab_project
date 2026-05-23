@@ -41,7 +41,8 @@ if not models_exist():
     st.error("Models not found. Run `python3 train_models.py` first.")
     st.stop()
 
-# ── Load (all cached) ────────────────────────────────────────────────────────
+
+# Load (all cached)
 meta        = load_metadata()
 accuracies  = load_accuracies()
 conf_mats   = load_conf_matrices()
@@ -49,23 +50,25 @@ pca         = load_pca()
 CLASS_NAMES = meta["class_names"]
 cumvar      = meta["pca_cumulative_variance"]
 
-# ── Sidebar ──────────────────────────────────────────────────────────────────
+# Sidebar
 st.sidebar.header("Model Explorer")
 st.sidebar.info(
     "This page visualises the internals of each trained model — "
     "no retraining happens here."
 )
 
-# ── Page header ────────────────────────────────────────────────────────────
+# Page header
 st.title("Model Explorer")
 st.markdown(
     "Detailed analysis of all classifiers trained on the "
     "QuickDraw-MNIST dataset."
 )
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
+
 # SECTION 1 · Accuracy overview
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("1 · Test Accuracy Comparison")
 
 metric_cols = st.columns(len(accuracies))
@@ -84,9 +87,10 @@ df_acc = pd.DataFrame(
 ).sort_values("Test Accuracy", ascending=False)
 st.dataframe(df_acc, use_container_width=True, hide_index=True)
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
 # SECTION 2 · Confusion matrices
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("2 · Confusion Matrices")
 
 norm_toggle = st.checkbox("Normalise by true class (show recall per class)",
@@ -112,9 +116,10 @@ for tab, (model_name, cm_data) in zip(cm_tabs, conf_mats.items()):
         with st.expander("Per-class recall table"):
             st.dataframe(df_cls, use_container_width=True, hide_index=True)
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
 # SECTION 3 · PCA internals
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("3 · PCA — Dimensionality Reduction")
 
 col_scree, col_info = st.columns([3, 1])
@@ -144,9 +149,10 @@ fig_comps = plot_pca_components(pca, n_components=n_components_slider)
 st.pyplot(fig_comps)
 plt.close(fig_comps)
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
 # SECTION 4 · Logistic Regression — class weight images
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("4 · Logistic Regression — Spatial Activation Maps")
 st.markdown(
     """
@@ -177,9 +183,10 @@ with st.expander("Raw coefficient heatmap (PCA space)"):
     st.pyplot(fig_coef)
     plt.close(fig_coef)
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
 # SECTION 5 · Decision Tree internals
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("5 · Decision Tree — Feature Importances & Statistics")
 
 dt = load_dt()
@@ -218,9 +225,10 @@ with st.expander("Decision path statistics"):
         """
     )
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
 # SECTION 6 · KNN statistics
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("6 · K-Nearest Neighbours — Configuration")
 
 knn_cols = st.columns(3)
@@ -234,9 +242,10 @@ st.info(
     "to keep inference latency acceptable (O(N·d) per query in PCA space)."
 )
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
 # SECTION 7 · Random Forest
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("7 · Random Forest — Feature Importances")
 
 rf = load_rf()
@@ -251,9 +260,10 @@ fig_rf_imp = plot_dt_importances(rf, top_k=top_k_rf)
 st.pyplot(fig_rf_imp)
 plt.close(fig_rf_imp)
 
-# ═══════════════════════════════════════════════════════════════════════════════
+
+
 # SECTION 8 · XGBoost
-# ═══════════════════════════════════════════════════════════════════════════════
+
 st.header("8 · XGBoost — Feature Importances")
 
 xgb_model = load_xgb()

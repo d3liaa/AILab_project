@@ -34,18 +34,22 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# ── Guard: models must exist ──────────────────────────────────────────────────
+# Guard: models must exist 
 if not models_exist():
     st.error("Models not found. Run `python3 train_models.py` from the project root first.")
     st.stop()
 
-# ── Load artefacts (cached) ───────────────────────────────────────────────────
+
+
+# Load artefacts (cached) 
 scaler = load_scaler()
 pca    = load_pca()
 meta   = load_metadata()
 CLASS_NAMES = meta["class_names"]
 
-# ── Session state initialisation ─────────────────────────────────────────────
+
+
+# Session state initialisation 
 # Never overwrite user state on rerun
 for key, default in [
     ("predictions", None),
@@ -56,7 +60,7 @@ for key, default in [
     if key not in st.session_state:
         st.session_state[key] = default
 
-# ── Sidebar controls ──────────────────────────────────────────────────────────
+# Sidebar controls 
 st.sidebar.header("Controls")
 
 MODEL_KEYS = {
@@ -86,20 +90,26 @@ st.sidebar.info(
     "- White strokes on black matches the training data"
 )
 
-# ── Header ────────────────────────────────────────────────────────────────────
+
+
+# Header 
 st.title("Draw and Predict")
 st.markdown(
     "Draw a sketch on the canvas below, then click **Classify Sketch** "
     "to run all selected models simultaneously."
 )
 
-# ── Horizontal class list ─────────────────────────────────────────────────────
+
+
+# Horizontal class list 
 with st.expander("Drawable classes (20 total) — click to expand", expanded=False):
     cls_cols = st.columns(10)
     for i, name in enumerate(CLASS_NAMES):
         cls_cols[i % 10].caption(f"**{i}** {name}")
 
-# ── Canvas ────────────────────────────────────────────────────────────────────
+
+
+# Canvas
 try:
     from streamlit_drawable_canvas import st_canvas
 except ImportError:
@@ -121,7 +131,9 @@ canvas_result = st_canvas(
     key="canvas",
 )
 
-# ── Action buttons ────────────────────────────────────────────────────────────
+
+
+# Action buttons
 btn_col1, btn_col2, btn_col3 = st.columns([2, 2, 6])
 
 with btn_col1:
@@ -135,7 +147,9 @@ with btn_col2:
         st.session_state["pca2d_point"] = None
         st.rerun()
 
-# ── Inference block ───────────────────────────────────────────────────────────
+
+
+# Inference block
 if classify_clicked:
     if canvas_result.image_data is None:
         st.warning("Nothing drawn yet — please draw a sketch first.")
@@ -177,7 +191,9 @@ if classify_clicked:
             st.session_state["x_pca"]        = x_pca
             st.session_state["pca2d_point"]  = pca2d_point
 
-# ── Display results ───────────────────────────────────────────────────────────
+
+
+# Display results
 if st.session_state["predictions"] is not None:
     predictions = st.session_state["predictions"]
     img_64      = st.session_state["img_64"]
@@ -186,7 +202,7 @@ if st.session_state["predictions"] is not None:
     st.divider()
     st.header("Classification Results")
 
-    # ── Always-visible: what the model received ───────────────────────────────
+    # Always-visible: what the model received
     pre_col1, pre_col2, pre_col3 = st.columns([1, 2, 3])
 
     with pre_col1:
@@ -221,7 +237,7 @@ if st.session_state["predictions"] is not None:
         st.pyplot(fig_sc)
         plt.close(fig_sc)
 
-    # ── Per-model result columns ──────────────────────────────────────────────
+    # Per-model result columns
     n_models = len(predictions)
     result_cols = st.columns(n_models)
 
@@ -249,7 +265,7 @@ if st.session_state["predictions"] is not None:
             st.pyplot(fig_bar)
             plt.close(fig_bar)
 
-    # ── KNN-specific: nearest neighbours (behind expander) ───────────────────
+    # KNN-specific: nearest neighbours (behind expander)
     if "KNN (k=5)" in predictions:
         st.divider()
         with st.expander("KNN — Show nearest neighbours from training set", expanded=False):
@@ -272,7 +288,7 @@ if st.session_state["predictions"] is not None:
                 "Their majority label gives the KNN prediction."
             )
 
-    # ── Agreement summary ─────────────────────────────────────────────────────
+    # Agreement summary
     if len(predictions) > 1:
         st.divider()
         st.subheader("Model Agreement")
