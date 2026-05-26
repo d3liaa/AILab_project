@@ -1,0 +1,510 @@
+# Day 10 — Friday 6 June · Full README + Final Polish + Tag v1.0.0
+
+**Delia:** Branch `docs/readme` — replace README skeleton with full content
+**Sara:** Branch `fix/final-polish` — small fixes and .gitlab-ci.yml final version
+**End of day:** Tag `v1.0.0` on main
+
+---
+
+## DELIA — Branch: `docs/readme`
+
+```bash
+git switch main && git pull
+git branch docs/readme && git switch docs/readme
+```
+
+### Commit 1 — ~09:10 — `docs: add dataset description and pipeline overview`
+
+**Replace `README.md`** (overwrite the skeleton from Day 1) with the following — paste the **first third** now:
+
+```markdown
+# Sketch Classification on QuickDraw-MNIST
+
+**AI Lab Project — Menniti Delia, Napolitano Sara**
+
+Multi-class sketch classification using traditional machine learning models on the
+[QuickDraw-MNIST](https://huggingface.co/datasets/oriyonay/quickdraw-mnist) dataset,
+paired with an interactive Streamlit demo application.
+
+---
+
+## Table of Contents
+
+1. [Project Overview](#project-overview)
+2. [Dataset](#dataset)
+3. [Pipeline](#pipeline)
+4. [Models & Results](#models--results)
+5. [Project Structure](#project-structure)
+6. [Setup & Installation](#setup--installation)
+7. [How to Run](#how-to-run)
+8. [Streamlit Demo App](#streamlit-demo-app)
+
+---
+
+## Project Overview
+
+The goal is to build a system that recognises hand-drawn sketches across 20 classes
+using classical ML classifiers. The project covers:
+
+- **Data cleaning & EDA** — class balance checks, image quality validation, pixel
+  statistics, PCA visualisations
+- **Preprocessing** — pixel normalisation, `StandardScaler`, HOG features + PCA
+  dimensionality reduction (1,764 → 100 features)
+- **Model training & comparison** — KNN, Logistic Regression, LinearSVC,
+  Decision Tree, Random Forest, XGBoost
+- **Interactive demo** — Streamlit app where users draw a sketch and all models
+  classify it in real time, with model internals visualised
+
+---
+
+## Dataset
+
+| Property | Value |
+|---|---|
+| Source | [oriyonay/quickdraw-mnist](https://huggingface.co/datasets/oriyonay/quickdraw-mnist) |
+| Total samples | 100,000 |
+| Image size | 64 × 64 px, grayscale |
+| Pixel range | [0, 255] → normalised to [0, 1] |
+| Classes | 20 (see below) |
+| Train / Test split | 80,000 / 20,000 (stratified) |
+
+**Classes:** The Eiffel Tower, airplane, angel, bed, chair, clock, diamond, donut,
+fork, frog, hourglass, leaf, line, mushroom, octagon, palm tree, pants, pencil,
+square, squiggle
+
+---
+
+## Pipeline
+
+```
+Raw image (64×64, uint8)
+        │
+        ▼
+  Normalise to [0, 1]
+        │
+        ▼
+  HOG features  (orientations=9, pixels_per_cell=8×8, cells_per_block=2×2)
+  → 1,764-dim feature vector
+        │
+        ▼
+  StandardScaler  (zero mean, unit variance per HOG feature)
+        │
+        ▼
+  PCA  (100 components — retains 81.5% of variance)
+        │
+        ▼
+  Classifier  (KNN / Logistic Regression / SVM / Decision Tree / RF / XGBoost)
+```
+```
+
+```bash
+git add README.md
+git commit -m "docs: add dataset description and pipeline overview to README"
+```
+
+---
+
+### Commit 2 — ~10:22 — `docs: add models & results table and project structure tree`
+
+Append to `README.md`:
+
+```markdown
+---
+
+## Models & Results
+
+All models were evaluated on the held-out 20,000-sample test set.
+
+| Model | Test Accuracy | Notes |
+|---|---|---|
+| **KNN (k=5)** | **73.43%** | Stratified 10 k training subset; Euclidean distance in PCA space |
+| **Logistic Regression** | 72.37% | `saga` solver, one-vs-rest, full training set |
+| **SVM (LinearSVC)** | 69.46% | Platt-calibrated for probability output, full training set |
+| **Decision Tree** | 66.88% | CART, `max_depth=25`, full training set |
+| **Random Forest** | ~70% | 200 estimators, `max_features=sqrt` |
+| **XGBoost** | ~71% | 200 estimators, `max_depth=6`, `lr=0.1` |
+
+Evaluation metrics: accuracy, confusion matrix, per-class recall.
+
+---
+
+## Project Structure
+
+```
+AILab_project/
+│
+├── 01_data_cleaning_preprocessing_eda.ipynb   # EDA, cleaning, preprocessing
+├── 02_classification.ipynb                    # Model training, evaluation
+├── train_models.py                            # Trains all models → streamlit_app/models/
+├── requirements.txt                           # Training dependencies
+│
+├── streamlit_app/
+│   ├── Home.py                                # Entry point
+│   ├── requirements.txt                       # App dependencies
+│   │
+│   ├── pages/
+│   │   ├── 1_Draw_and_Predict.py              # Canvas + multi-model inference
+│   │   ├── 2_Model_Explorer.py                # Model internals dashboard
+│   │   └── 3_Dataset_Explorer.py             # EDA visualisations
+│   │
+│   ├── src/
+│   │   ├── model_loader.py                    # Cached loaders
+│   │   ├── preprocessing.py                   # Canvas → HOG → PCA
+│   │   └── visualization.py                   # Matplotlib / Seaborn helpers
+│   │
+│   └── models/                                # Generated by train_models.py
+│
+└── .gitignore
+```
+
+> `preprocessed_data.npz` (~241 MB) and `streamlit_app/models/` are excluded from git.
+> Regenerate by running the notebooks and `train_models.py`.
+```
+
+```bash
+git add README.md
+git commit -m "docs: add models and results table, project structure tree"
+```
+
+---
+
+### Commit 3 — ~11:30 — `docs: add setup installation and run instructions`
+
+Append to `README.md`:
+
+```markdown
+---
+
+## Setup & Installation
+
+**Requirements:** Python 3.10 or 3.11+
+
+```bash
+# 1. Clone the repository
+git clone <repo-url>
+cd AILab_project
+
+# 2. Create and activate a virtual environment
+python3 -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
+
+# 3. Install training dependencies
+pip install -r requirements.txt
+
+# 4. Install Streamlit app dependencies
+pip install -r streamlit_app/requirements.txt
+```
+
+---
+
+## How to Run
+
+### Step 1 — Generate the preprocessed dataset
+
+Open and run **`01_data_cleaning_preprocessing_eda.ipynb`** top to bottom.
+
+Downloads the dataset via HuggingFace `datasets` and saves `preprocessed_data.npz`
+(~241 MB) to the project root.
+
+### Step 2 — Train and save all models
+
+```bash
+source venv/bin/activate
+python3 train_models.py
+```
+
+Trains all classifiers (~3–5 min) and saves artefacts to `streamlit_app/models/`.
+
+Expected output:
+
+```
+KNN (k=5)                 73.43%
+Logistic Regression       72.37%
+SVM (LinearSVC)           69.46%
+Decision Tree             66.88%
+Random Forest             ~70%
+XGBoost                   ~71%
+```
+
+### Step 3 — Launch the Streamlit demo
+
+```bash
+streamlit run streamlit_app/Home.py
+```
+
+Opens at **http://localhost:8501**.
+
+---
+
+## Streamlit Demo App
+
+The app has three pages navigated via the sidebar:
+
+### Draw & Predict
+Draw a sketch on the black canvas with a white brush — matching QuickDraw format.
+Click **Classify Sketch** to run all models simultaneously.
+
+- Per-model confidence bar charts (top-k classes)
+- 64 × 64 model input preview
+- PCA component activations + position in 2-D PCA scatter
+- KNN nearest-neighbour gallery (5 most similar training sketches)
+- Model agreement summary with majority vote
+
+### Model Explorer
+Deep-dive into model internals:
+
+- Test accuracy comparison
+- Confusion matrices (tabbed, normalise toggle, per-class recall)
+- Logistic Regression spatial activation maps (weight vectors → HOG space)
+- PCA principal components gallery (eigensketches)
+- Decision Tree / Random Forest / XGBoost feature importances
+
+### Dataset Explorer
+Exploratory analysis:
+
+- Class distribution bar chart
+- Sample image grid (configurable)
+- PCA 2-D scatter with class filter
+- Per-class mean sketch (pixel-wise average)
+- Pixel intensity mean ± std per class
+
+---
+
+## Pre-commit Hooks
+
+This project uses [pre-commit](https://pre-commit.com/) for code quality:
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+Hooks: `black` (formatter), `flake8` (linter), trailing-whitespace, end-of-file-fixer.
+
+---
+
+## License
+
+MIT © 2026 Menniti Delia, Napolitano Sara
+```
+
+```bash
+git add README.md
+git commit -m "docs: add setup, installation, run instructions, and app page descriptions"
+git push -u origin docs/readme
+```
+
+**Sara opens MR #14**:
+- Title: `docs: complete README — dataset, pipeline, models, setup, app guide`
+- Description: `Closes #14`
+- Assign Delia as reviewer. Delia approves. **Sara merges**.
+
+```bash
+git switch main && git pull
+git branch -d docs/readme
+```
+
+---
+
+## SARA — Branch: `fix/final-polish`
+
+```bash
+git switch main && git pull
+git branch fix/final-polish && git switch fix/final-polish
+```
+
+### Commit 1 — ~14:05 — `fix: add streamlit-drawable-canvas to streamlit_app requirements`
+
+Open `streamlit_app/requirements.txt` and verify `streamlit-drawable-canvas` is present.
+If missing, add it:
+
+```
+streamlit-drawable-canvas==0.9.3
+```
+
+```bash
+git add streamlit_app/requirements.txt
+git commit -m "fix: add streamlit-drawable-canvas to streamlit_app/requirements.txt"
+```
+
+---
+
+### Commit 2 — ~15:10 — `fix: normalise predicted label index handling in predict_all`
+
+In `streamlit_app/src/preprocessing.py`, verify that `predict_proba` is handled safely.
+
+The `predict_all` function works for all models except `SVM (LinearSVC)` which is
+wrapped in `CalibratedClassifierCV`. Confirm the function is correct (it is — the
+`predict_proba` method is available on the calibrated wrapper). Add a docstring note:
+
+Find in `preprocessing.py`:
+```python
+def predict_all(x_pca: np.ndarray, models: dict) -> dict:
+    """
+    Run prediction + probability for each model.
+
+    Returns
+    -------
+    dict mapping model_name → {'label': int, 'proba': np.ndarray(n_classes,)}
+    """
+    results = {}
+    for name, model in models.items():
+        label = int(model.predict(x_pca)[0])
+        proba = model.predict_proba(x_pca)[0]
+        results[name] = {"label": label, "proba": proba}
+    return results
+```
+
+Replace with:
+```python
+def predict_all(x_pca: np.ndarray, models: dict) -> dict:
+    """
+    Run prediction + probability for each model.
+
+    SVM is wrapped in CalibratedClassifierCV (see train_models.py) so
+    predict_proba is available on all models.
+
+    Returns
+    -------
+    dict mapping model_name → {'label': int, 'proba': np.ndarray(n_classes,)}
+    """
+    results = {}
+    for name, model in models.items():
+        label = int(model.predict(x_pca)[0])
+        proba = model.predict_proba(x_pca)[0]
+        results[name] = {"label": label, "proba": np.asarray(proba, dtype=float)}
+    return results
+```
+
+```bash
+git add streamlit_app/src/preprocessing.py
+git commit -m "fix: cast predict_proba output to float array for consistent downstream handling"
+```
+
+---
+
+### Commit 3 — ~16:20 — `chore: add .gitlab-ci.yml with lint and pre-commit stages`
+
+**Create `.gitlab-ci.yml`** at the project root:
+
+```yaml
+# .gitlab-ci.yml
+# CI pipeline for QuickDraw Sketch Classifier
+
+image: python:3.11-slim
+
+stages:
+  - lint
+  - pre-commit
+  - test
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+cache:
+  paths:
+    - .cache/pip/
+    - venv/
+
+before_script:
+  - python -m venv venv
+  - source venv/bin/activate
+  - pip install --upgrade pip
+
+# Stage 1 — pre-commit hooks (black + flake8)
+pre-commit:
+  stage: pre-commit
+  script:
+    - pip install pre-commit
+    - pre-commit install
+    - pre-commit run --all-files
+  allow_failure: false
+
+# Stage 2 — flake8 lint (explicit, for visibility in CI report)
+flake8-lint:
+  stage: lint
+  script:
+    - pip install flake8
+    - flake8 streamlit_app/src/ train_models.py --max-line-length=100
+  allow_failure: false
+
+# Stage 3 — smoke test: import all src modules
+import-test:
+  stage: test
+  script:
+    - pip install -r requirements.txt
+    - pip install -r streamlit_app/requirements.txt
+    - python -c "from streamlit_app.src import model_loader, preprocessing, visualization; print('All imports OK')"
+  allow_failure: true
+```
+
+```bash
+git add .gitlab-ci.yml
+git commit -m "chore: add .gitlab-ci.yml with pre-commit, lint, and import-check stages"
+git push -u origin fix/final-polish
+```
+
+**Delia opens MR #15**:
+- Title: `fix: final polish — requirements pin, predict_all cast, CI pipeline`
+- Description: `Closes #15` (or no issue — just description: "Final polish before v1.0.0 release")
+- Assign Sara as reviewer. Sara approves. **Delia merges**.
+
+```bash
+git switch main && git pull
+git branch -d fix/final-polish
+```
+
+---
+
+## TAG v1.0.0 — End of Day
+
+Make sure you are on `main` with everything merged:
+
+```bash
+git switch main && git pull
+git log --oneline -5   # verify last commits look right
+```
+
+Tag:
+
+```bash
+git tag -a v1.0.0 -m "v1.0.0: Full Streamlit demo app release
+
+Complete implementation including:
+- EDA and preprocessing notebook (01)
+- Classification notebook (02) — KNN, LR, SVM, DT
+- train_models.py — all 6 classifiers with HOG+PCA pipeline
+- Streamlit app — Draw & Predict, Model Explorer, Dataset Explorer
+- CI pipeline (.gitlab-ci.yml)
+- Pre-commit hooks (black + flake8)"
+
+git push origin v1.0.0
+```
+
+Verify on GitLab: **Repository → Tags → v1.0.0** should appear.
+
+---
+
+## Final Checklist
+
+- [ ] All 3 milestones closed:
+  - v0.1.0 (closed Day 5)
+  - v0.2.0 (closed Day 5)
+  - v1.0.0 (closed today with tag)
+- [ ] All 15 issues closed (each MR had `Closes #N`)
+- [ ] Tags present: `v0.1.0`, `v0.2.0`, `v1.0.0`
+- [ ] CI pipeline passes (or at least runs) on main
+- [ ] `README.md` complete with setup, run, and app documentation
+- [ ] `LICENSE.md` present (MIT)
+- [ ] `.pre-commit-config.yaml` present and working
+- [ ] No large binary files tracked in git (`preprocessed_data.npz`, `models/`)
+
+---
+
+## Closing Milestones on GitLab
+
+Go to **GitLab → Issues → Milestones**:
+
+1. Open milestone `v0.1.0` → click **Close milestone**
+2. Open milestone `v0.2.0` → click **Close milestone**
+3. Open milestone `v1.0.0` → click **Close milestone**
