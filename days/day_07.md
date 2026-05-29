@@ -143,7 +143,86 @@ git commit -m "feat: implement model_loader.py with st.cache_resource loaders"
 
 ---
 
-### Commit 2 — ~10:43 — `feat: implement preprocessing.py — canvas image to PCA feature vector`
+### Commit 2 — ~10:15 — `refactor: upgrade train_models.py — add HOG feature extraction`
+
+Looking at the day-6 results, raw pixel values are a weak signal for sketches — edges and gradients matter far more. Refactor `train_models.py` to insert a HOG extraction step between data loading and the scaler.
+
+**At the top of `train_models.py`**, add the import alongside the existing ones:
+
+```python
+from skimage.feature import hog
+```
+
+**After the imports block**, add the HOG config and helper:
+
+```python
+# HOG parameters (must match streamlit_app/src/preprocessing.py exactly)
+HOG_PARAMS = dict(orientations=9, pixels_per_cell=(8, 8),
+                  cells_per_block=(2, 2), visualize=False)
+
+
+def extract_hog_batch(X_flat, img_shape=(64, 64)):
+    """Extract HOG features from a batch of flattened images."""
+    feats = []
+    for x in X_flat:
+        fd = hog(x.reshape(img_shape), **HOG_PARAMS)
+        feats.append(fd)
+    return np.array(feats, dtype=np.float32)
+```
+
+**After the `# ── 1. Load data` block**, insert the new extraction step:
+
+```python
+# ── 1b. HOG feature extraction ───────────────────────────────────────────────
+print("\nExtracting HOG features ...")
+t0 = time.time()
+X_train_hog = extract_hog_batch(X_train)
+X_test_hog  = extract_hog_batch(X_test)
+n_hog = X_train_hog.shape[1]
+print(f"  HOG features per image: {n_hog}  ({time.time()-t0:.1f}s)")
+```
+
+**Update the `# ── 2. StandardScaler` block** — fit on HOG features instead of raw pixels:
+
+```python
+# ── 2. StandardScaler ─────────────────────────────────────────────────────────
+print("\nFitting StandardScaler on HOG features ...")
+scaler         = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train_hog)   # was X_train
+X_test_scaled  = scaler.transform(X_test_hog)         # was X_test
+```
+
+**Update the metadata dict** — replace `"feature_type": "raw_pixels"` with HOG info:
+
+```python
+metadata = {
+    "class_names":                   class_names,
+    "n_classes":                     len(class_names),
+    "pca_explained_variance_ratio":  pca.explained_variance_ratio_.tolist(),
+    "pca_cumulative_variance":       pca.explained_variance_ratio_.cumsum().tolist(),
+    "img_size":                      (64, 64),
+    "n_pca_components":              100,
+    "feature_type":                  "hog",
+    "hog_params":                    {k: v for k, v in HOG_PARAMS.items()
+                                      if k != "visualize"},
+    "n_hog_features":                n_hog,
+}
+```
+
+Re-run the script to regenerate all model artefacts with the new pipeline:
+
+```bash
+python train_models.py
+```
+
+```bash
+git add train_models.py
+git commit -m "refactor: upgrade train_models.py — add HOG feature extraction"
+```
+
+---
+
+### Commit 3 — ~11:30 — `feat: implement preprocessing.py — canvas image to PCA feature vector`
 
 **Create file: `streamlit_app/src/preprocessing.py`** — full content:
 
@@ -241,7 +320,7 @@ git commit -m "feat: implement preprocessing.py — canvas image to PCA feature 
 
 ---
 
-### Commit 3 — ~12:05 — `feat: add plot helpers in visualization.py`
+### Commit 4 — ~13:00 — `feat: add plot helpers in visualization.py`
 
 **Create file: `streamlit_app/src/visualization.py`** — full content:
 

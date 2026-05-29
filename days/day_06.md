@@ -12,7 +12,7 @@ git switch main && git pull
 git branch feature/train-script && git switch feature/train-script
 ```
 
-### Commit 1 — ~09:25 — `feat: scaffold train_models.py with data loading and HOG extraction`
+### Commit 1 — ~09:25 — `feat: scaffold train_models.py with data loading`
 
 **Create file: `train_models.py`** — paste ONLY this part first:
 
@@ -33,7 +33,6 @@ import time
 import warnings
 import numpy as np
 import joblib
-from skimage.feature import hog
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.decomposition import PCA
 from sklearn.ensemble import RandomForestClassifier
@@ -55,20 +54,6 @@ DATA_PATH = os.path.join(ROOT, "preprocessed_data.npz")
 MODELS_DIR = os.path.join(ROOT, "streamlit_app", "models")
 os.makedirs(MODELS_DIR, exist_ok=True)
 
-# HOG parameters (must match src/preprocessing.py exactly)
-HOG_PARAMS = dict(orientations=9, pixels_per_cell=(8, 8),
-                  cells_per_block=(2, 2), visualize=False)
-
-
-def extract_hog_batch(X_flat, img_shape=(64, 64)):
-    """Extract HOG features from a batch of flattened images."""
-    feats = []
-    for x in X_flat:
-        fd = hog(x.reshape(img_shape), **HOG_PARAMS)
-        feats.append(fd)
-    return np.array(feats, dtype=np.float32)
-
-
 # ── 1. Load data ─────────────────────────────────────────────────────────────
 print("=" * 60)
 print("Loading preprocessed data …")
@@ -87,19 +72,11 @@ class_names = list(data["class_names"])
 
 print(f"  X_train : {X_train.shape}  X_test : {X_test.shape}")
 print(f"  Classes : {class_names}")
-
-# ── 2. HOG feature extraction ─────────────────────────────────────────────────
-print("\nExtracting HOG features ...")
-t0 = time.time()
-X_train_hog = extract_hog_batch(X_train)
-X_test_hog  = extract_hog_batch(X_test)
-n_hog = X_train_hog.shape[1]
-print(f"  HOG features per image: {n_hog}  ({time.time()-t0:.1f}s)")
 ```
 
 ```bash
 git add train_models.py
-git commit -m "feat: scaffold train_models.py with data loading and HOG extraction"
+git commit -m "feat: scaffold train_models.py with data loading"
 ```
 
 ---
@@ -109,15 +86,15 @@ git commit -m "feat: scaffold train_models.py with data loading and HOG extracti
 Edit `train_models.py` — append at the bottom:
 
 ```python
-# ── 3. StandardScaler ─────────────────────────────────────────────────────────
-print("\nFitting StandardScaler on HOG features ...")
+# ── 2. StandardScaler ─────────────────────────────────────────────────────────
+print("\nFitting StandardScaler on raw pixel features ...")
 scaler         = StandardScaler()
-X_train_scaled = scaler.fit_transform(X_train_hog)
-X_test_scaled  = scaler.transform(X_test_hog)
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled  = scaler.transform(X_test)
 joblib.dump(scaler, os.path.join(MODELS_DIR, "scaler.pkl"))
 print("  Saved scaler.pkl")
 
-# ── 4. PCA ────────────────────────────────────────────────────────────────────
+# ── 3. PCA ────────────────────────────────────────────────────────────────────
 print("\nFitting PCA (100 components) ...")
 pca          = PCA(n_components=100, random_state=RANDOM_STATE)
 X_train_pca  = pca.fit_transform(X_train_scaled)
@@ -147,7 +124,7 @@ git commit -m "feat: add StandardScaler and PCA fitting to train_models.py"
 Append to `train_models.py`:
 
 ```python
-# ── 5. KNN — stratified 10 k subset ──────────────────────────────────────────
+# ── 4. KNN — stratified 10 k subset ──────────────────────────────────────────
 print("\nTraining KNN (k=5, stratified 10 k subset) ...")
 sss = StratifiedShuffleSplit(n_splits=1, train_size=10_000, random_state=RANDOM_STATE)
 knn_idx, _ = next(sss.split(X_train_pca, y_train))
@@ -170,7 +147,7 @@ np.save(os.path.join(MODELS_DIR, "X_knn_raw.npy"), X_knn_raw)
 np.save(os.path.join(MODELS_DIR, "y_knn.npy"),     y_knn)
 print("  Saved knn.pkl + KNN support arrays")
 
-# ── 6. Logistic Regression ───────────────────────────────────────────────────
+# ── 5. Logistic Regression ───────────────────────────────────────────────────
 print("\nTraining Logistic Regression ...")
 t0 = time.time()
 lr = LogisticRegression(max_iter=1000, solver="saga", C=1.0,
@@ -183,7 +160,7 @@ print(f"  Test accuracy: {acc_lr*100:.2f}%")
 joblib.dump(lr, os.path.join(MODELS_DIR, "lr.pkl"))
 print("  Saved lr.pkl")
 
-# ── 7. LinearSVC (calibrated for probabilities) ───────────────────────────────
+# ── 6. LinearSVC (calibrated for probabilities) ───────────────────────────────
 print("\nTraining LinearSVC (with Platt calibration) ...")
 t0 = time.time()
 raw_svm = LinearSVC(C=1.0, max_iter=2000, random_state=RANDOM_STATE)
@@ -196,7 +173,7 @@ print(f"  Test accuracy: {acc_svm*100:.2f}%")
 joblib.dump(svm, os.path.join(MODELS_DIR, "svm.pkl"))
 print("  Saved svm.pkl")
 
-# ── 8. Decision Tree ──────────────────────────────────────────────────────────
+# ── 7. Decision Tree ──────────────────────────────────────────────────────────
 print("\nTraining Decision Tree ...")
 t0 = time.time()
 dt = DecisionTreeClassifier(max_depth=25, min_samples_split=10,
@@ -222,7 +199,7 @@ git commit -m "feat: add KNN, LR, SVM, Decision Tree training to train_models.py
 Append the final section to `train_models.py`:
 
 ```python
-# ── 9. Random Forest ─────────────────────────────────────────────────────────
+# ── 8. Random Forest ─────────────────────────────────────────────────────────
 print("\nTraining Random Forest ...")
 t0 = time.time()
 rf = RandomForestClassifier(n_estimators=200, max_features="sqrt",
@@ -235,7 +212,7 @@ print(f"  Test accuracy: {acc_rf*100:.2f}%")
 joblib.dump(rf, os.path.join(MODELS_DIR, "rf.pkl"))
 print("  Saved rf.pkl")
 
-# ── 10. XGBoost ───────────────────────────────────────────────────────────────
+# ── 9. XGBoost ───────────────────────────────────────────────────────────────
 print("\nTraining XGBoost ...")
 t0 = time.time()
 xgb = XGBClassifier(n_estimators=200, max_depth=6, learning_rate=0.1,
@@ -249,7 +226,7 @@ print(f"  Test accuracy: {acc_xgb*100:.2f}%")
 joblib.dump(xgb, os.path.join(MODELS_DIR, "xgb.pkl"))
 print("  Saved xgb.pkl")
 
-# ── 11. Confusion matrices & metrics ─────────────────────────────────────────
+# ── 10. Confusion matrices & metrics ─────────────────────────────────────────
 print("\nComputing test-set metrics ...")
 models_dict = {
     "KNN (k=5)":            knn,
@@ -269,7 +246,7 @@ for name, model in models_dict.items():
 joblib.dump(accuracies,    os.path.join(MODELS_DIR, "accuracies.pkl"))
 joblib.dump(conf_matrices, os.path.join(MODELS_DIR, "conf_matrices.pkl"))
 
-# ── 12. Metadata ──────────────────────────────────────────────────────────────
+# ── 11. Metadata ──────────────────────────────────────────────────────────────
 metadata = {
     "class_names":                   class_names,
     "n_classes":                     len(class_names),
@@ -277,10 +254,7 @@ metadata = {
     "pca_cumulative_variance":       pca.explained_variance_ratio_.cumsum().tolist(),
     "img_size":                      (64, 64),
     "n_pca_components":              100,
-    "feature_type":                  "hog",
-    "hog_params":                    {k: v for k, v in HOG_PARAMS.items()
-                                      if k != "visualize"},
-    "n_hog_features":                n_hog,
+    "feature_type":                  "raw_pixels",
 }
 joblib.dump(metadata, os.path.join(MODELS_DIR, "metadata.pkl"))
 
